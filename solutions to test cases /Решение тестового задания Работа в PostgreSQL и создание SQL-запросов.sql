@@ -7,7 +7,7 @@
 -- Решение Задачи 1.
 
 select
-    concat(last_nm, '—', first_nm, '—', middle_nm) as fio
+    concat(last_nm, '—', first_nm, '—', middle_nm) as fio,
     birth_dt
 from employees
 order by last_nm;
@@ -22,9 +22,9 @@ order by last_nm;
 
 select
     date(start_dttm) as date,
-    (count(*) filter (where dozv_flg=1)) :: numeric / (count(*) filter (where dozv_flg in (0,1)) as sla
+    (count(*) filter (where dozv_flg=1)) :: numeric / (count(*) filter (where dozv_flg in (0,1))) as sla
 from calls
-where date >= '2020-10-01' and dozv_flg is not null
+where start_dttm >= '2020-10-01' and dozv_flg is not null
 group by date
 order by date;
 
