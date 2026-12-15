@@ -46,6 +46,7 @@ groups as (
     select
         user_id,
         session_id,
+        event_number,
         event_time,
         event,
         value,
