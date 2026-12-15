@@ -40,11 +40,13 @@ calendar_at - дата входа в мобильное приложение
 
 with cte as (
     select
-        date_trunc('month', calendar_at),
+        date_trunc('month', calendar_at)::date as month_start,
         count(distinct id) as cnt
     from clients
-    group by date_trunc('month', calendar_at)
+    group by date_trunc('month', calendar_at)::date
 )
-select avg(cnt)
-from cte;
-
+select
+    month_start,
+    cnt as mau
+from cte
+order by month_start;
