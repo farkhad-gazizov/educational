@@ -23,7 +23,7 @@
 Для каждого игрока из задания 1 определите корабль, на котором он нанес больше всего урона за все бои. Ограничьте выгрузку 10-ю лучшими результатами. Запрос должен возвращать таблицу
 */
 
-Задание 1.
+-- Задание 1.
 
 with player_damage as (
     select
@@ -38,7 +38,7 @@ ranked as (
         account_db_id,
         total_damage,
         row_number() over (order by total_damage desc) as rn,
-	count(distinct account_db_id) as total_players
+	count(*) over () as total_players
     from player_damage
 )
 select
@@ -49,7 +49,7 @@ where rn <= cast(0.05 * total_players as integer)
 order by total_damage desc;
 
 
-Задание 2.
+-- Задание 2.
 
 with player_damage as (
     select
@@ -64,7 +64,7 @@ ranked_players as (
         account_db_id,
         total_damage,
         row_number() over (order by total_damage desc) as rn,
-	count(distinct account_db_id) as total_players
+	count(*) over () as total_players
     from player_damage
 ),
 top_players as (
