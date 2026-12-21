@@ -66,7 +66,7 @@ where
 -- Если взять завершенные проекты, какой руководитель проекта получит самый большой бонус?
 -- В результат нужно вывести идентификатор руководителя проекта, его ФИО и размер бонуса.
 -- Если таких руководителей несколько, предусмотреть вывод всех.
-with cte as (
+with manager_bonuses as (
 	select 
 		project_manager_id, 
 		sum(project_cost)*0.01 as bonus
@@ -78,12 +78,12 @@ select
 	c.project_manager_id, 
 	p.full_fio, 
 	c.bonus
-from cte c
-join employee e on c.project_manager_id = e.employee_id
+from manager_bonuses mb
+join employee e on mb.project_manager_id = e.employee_id
 join person p on e.person_id = p.person_id
-where c.bonus = (
+where mb.bonus = (
 	select max(bonus)
-	from cte
+	from manager_bonuses
 ) ;
 
 -- 7. Получите накопительный итог планируемых авансовых платежей на каждый месяц в отдельности.
@@ -95,7 +95,7 @@ where c.bonus = (
 -- 2022-06-23	34237017.30
 -- 2022-06-24	46248120.30
 -- В результат должна попасть дата 2022-06-23
-with cte1 as (
+with cumul_advances as (
 	select 
 		plan_payment_date,
 		date_trunc('month', plan_payment_date) as months,
@@ -106,34 +106,34 @@ with cte1 as (
 	from project_payment
 	where "payment_type" = 'Авансовый'
 ),
-cte2 as (
+ranked_pay_dates as (
 	select 
 		plan_payment_date,
 		row_number() over (
 		partition by months
 		order by plan_payment_date
 		) as rn
-	from cte1 c1
-	where c1.cumul_total > 30000000
+	from cumul_advances ca
+	where ca.cumul_total > 30000000
 )
-select c2.plan_payment_date
-from cte2 c2
-where c2.rn = 1 ;
+select rpd.plan_payment_date
+from ranked_pay_dates rpd
+where rpd.rn = 1 ;
 
 -- 8. Используя рекурсию посчитайте сумму фактических окладов сотрудников из структурного подразделения с id равным 17 и всех дочерних подразделений.
 -- В результат вывести одно значение суммы.
-with recursive r as (
+with recursive unit_hierarchy uh as (
 	select *, 0 as level
 	from company_structure cs
 	where unit_id = 17
 	union
 	select cs.*, level + 1 as level
-	from r 
-	join company_structure cs on r.unit_id = cs.parent_id 
+	from uh 
+	join company_structure cs on uh.unit_id = cs.parent_id 
 	)
 select sum(ep.salary * ep.rate)
-from r
-join "position" p on r.unit_id = p.unit_id 
+from uh
+join "position" p on uh.unit_id = p.unit_id 
 join employee_position ep on p.position_id = ep.position_id ;
 
 -- 9. Задание выполняется одним запросом.
@@ -143,7 +143,7 @@ join employee_position ep on p.position_id = ep.position_id ;
 -- Получите сумму скользящих средних значений.
 -- Получите сумму стоимости проектов на каждый год.
 -- Выведите в результат значение года (годов) и сумму проектов, где сумма проектов меньше, чем сумма скользящих средних значений.
-with cte1 as (
+with numbered_pay as (
 	select 
 		fact_transaction_timestamp,
 		project_payment_id,
@@ -155,21 +155,21 @@ with cte1 as (
 	from project_payment
 	where fact_transaction_timestamp is not null
 ),
-cte2 as (
+moving_avg as (
 	select 
 		avg(amount) over (
 			order by fact_transaction_timestamp, project_payment_id 
 			rows between 2 preceding and 2 following
 			) as slid_avg
-	from cte1 c1
-	where c1.rn % 5 = 0
+	from numbered_pay np
+	where np.rn % 5 = 0
 ),
-cte3 as (
+moving_avg_sum as (
 	select 
 		sum(slid_avg) as total_slid_avg
-	from cte2 c2
+	from moving_avg ma
 ),
-cte4 as (
+annual_project_costs as (
 	select 
 		date_trunc('year', sign_date) as years,	
 		sum(project_cost) as sum_project_cost 
@@ -177,11 +177,11 @@ cte4 as (
 	group by date_trunc('year', sign_date)
 )
 select 
-	extract('year' from c4.years) as year,
-	c4.sum_project_cost
-from cte4 c4
-cross join cte3 c3
-where c4.sum_project_cost < c3.total_slid_avg ;
+	extract('year' from apc.years) as year,
+	apc.sum_project_cost
+from annual_project_costs apc
+cross join moving_avg_sum mas
+where apc.sum_project_cost < mas.total_slid_avg ;
 
 -- 10. Создайте материализованное представление, которое будет хранить отчет следующей структуры:
 -- идентификатор проекта
@@ -191,7 +191,7 @@ where c4.sum_project_cost < c3.total_slid_avg ;
 -- ФИО руководителей проектов
 -- Названия контрагентов
 -- В виде строки названия типов работ по каждому контрагенту
-create materialized view task1 as
+create materialized view project_payment_report as
 select 
 	pr.project_id,
 	pr.project_name,
