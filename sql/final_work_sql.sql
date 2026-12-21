@@ -75,9 +75,9 @@ with manager_bonuses as (
 	group by project_manager_id
 )
 select 
-	c.project_manager_id, 
+	mb.project_manager_id, 
 	p.full_fio, 
-	c.bonus
+	mb.bonus
 from manager_bonuses mb
 join employee e on mb.project_manager_id = e.employee_id
 join person p on e.person_id = p.person_id
@@ -122,17 +122,17 @@ where rpd.rn = 1 ;
 
 -- 8. Используя рекурсию посчитайте сумму фактических окладов сотрудников из структурного подразделения с id равным 17 и всех дочерних подразделений.
 -- В результат вывести одно значение суммы.
-with recursive unit_hierarchy uh as (
+with recursive unit_hierarchy as (
 	select *, 0 as level
 	from company_structure cs
 	where unit_id = 17
 	union
 	select cs.*, level + 1 as level
-	from uh 
+	from unit_hierarchy uh 
 	join company_structure cs on uh.unit_id = cs.parent_id 
 	)
 select sum(ep.salary * ep.rate)
-from uh
+from unit_hierarchy uh
 join "position" p on uh.unit_id = p.unit_id 
 join employee_position ep on p.position_id = ep.position_id ;
 
