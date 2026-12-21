@@ -31,7 +31,7 @@ where
 	p.last_name ilike 'М%'
 	and length(p.last_name) = 8
 	and e.dismissal_date is null
-order by e.hire_date
+order by e.hire_date, random()
 limit 1 ;
 
 -- 4. Получите среднее значение полных лет сотрудников, которые уволены и не задействованы на проектах.
@@ -219,7 +219,7 @@ join customer c on pr.customer_id = c.customer_id
 join (
 	select 
 		ctow.customer_id,
-		string_agg(distinct tow.type_of_work_name, ', ') as types_of_work
+		string_agg(tow.type_of_work_name, ', ' order by tow.type_of_work_name) as types_of_work
 	from customer_type_of_work ctow
 	join type_of_work tow on ctow.type_of_work_id = tow.type_of_work_id 
 	group by ctow.customer_id 
